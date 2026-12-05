@@ -15,6 +15,6 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
-  "include": ["api/**/*.ts", "src/lib/rag/**/*.ts"],
+  "include": ["api/**/*.ts", "server.ts", "src/lib/rag/**/*.ts"],
   "exclude": ["src/lib/rag/apiClient.ts"]
 }

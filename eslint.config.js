@@ -25,7 +25,7 @@ export default tseslint.config(
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ["api/**/*.ts", "vite.config.ts"],
+    files: ["api/**/*.ts", "server.ts", "scripts/**/*.mjs", "vite.config.ts"],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,

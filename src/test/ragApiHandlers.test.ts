@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { ApiRequest, ApiResponse } from '../../api/_lib/http';
+import { resolveApiRoute } from '../../api/_lib/router';
 import healthHandler from '../../api/health';
 import chatHandler from '../../api/chat';
 import documentsHandler from '../../api/admin/documents';
@@ -26,7 +27,7 @@ function createMockReq(options: {
 function createMockRes() {
   const headers = new Map<string, string>();
   let bodyText = '';
-  const res = {
+  const res = Object.assign(new EventEmitter(), {
     statusCode: 200,
     writableEnded: false,
     setHeader(name: string, value: string) {
@@ -48,7 +49,7 @@ function createMockRes() {
     getBody() {
       return bodyText;
     },
-  };
+  });
   return res as unknown as ApiResponse & {
     getHeader: (name: string) => string | undefined;
     getBody: () => string;
@@ -149,5 +150,19 @@ describe('API handlers smoke tests', () => {
     const badRes = createMockRes();
     await verifyHandler(badReq, badRes);
     expect(badRes.statusCode).toBe(401);
+  });
+
+  it('resolves static and dynamic API routes cleanly', () => {
+    expect(resolveApiRoute('/api/chat')).toEqual({
+      key: '/api/chat',
+      filePath: 'api/chat.ts',
+      params: {},
+    });
+    expect(resolveApiRoute('/api/admin/documents/abc-123/')).toEqual({
+      key: '/api/admin/documents/[id]',
+      filePath: 'api/admin/documents/[id].ts',
+      params: { id: 'abc-123' },
+    });
+    expect(resolveApiRoute('/api/unknown')).toBeNull();
   });
 });
