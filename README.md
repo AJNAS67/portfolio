@@ -77,6 +77,23 @@ npm test
 npm run build
 ```
 
+## Deploying to Render (Web Service — Frontend + API Together)
+
+> **Important:** Do **not** deploy as a Render Static Site — static sites cannot execute `/api/chat` or `/api/admin/*`. Deploy as a **Render Web Service** (Node) instead (`render.yaml` is included).
+
+1. In **Render Dashboard → New → Web Service** (or update your existing service settings):
+   - **Build Command:** `npm install --include=dev && npm run build`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+2. Under **Environment → Environment Variables**, add all server secrets from `.env.example`:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `AI_PROVIDER=gemini` (or `openai`)
+   - `GEMINI_API_KEY` (or `OPENAI_API_KEY`)
+   - `ADMIN_API_SECRET`
+   - Leave `VITE_API_BASE_URL` unset/blank.
+3. Deploy and verify `https://<your-service>.onrender.com/api/health`.
+
 ## Deploying to Vercel
 
 1. Push the repository to GitHub and import it in [Vercel](https://vercel.com/).

@@ -2,16 +2,7 @@ import path from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import { loadEnv } from 'vite';
 import type { ApiRequest, ApiResponse } from './http';
-
-const STATIC_ROUTE_MAP: Record<string, string> = {
-  '/api/health': 'api/health.ts',
-  '/api/chat': 'api/chat.ts',
-  '/api/admin/auth/verify': 'api/admin/auth/verify.ts',
-  '/api/admin/documents': 'api/admin/documents.ts',
-  '/api/admin/ingest': 'api/admin/ingest.ts',
-  '/api/admin/seed-portfolio': 'api/admin/seed-portfolio.ts',
-  '/api/admin/retrieve-debug': 'api/admin/retrieve-debug.ts',
-};
+import { resolveApiRoute } from './router';
 
 function hydrateServerEnv(mode: string) {
   const loaded = loadEnv(mode, process.cwd(), '');
@@ -36,32 +27,26 @@ export function localApiDevPlugin(mode: string): Plugin {
         }
 
         const parsedUrl = new URL(rawUrl, 'http://localhost');
-        const pathname = parsedUrl.pathname.replace(/\/+$/, '');
+        const resolved = resolveApiRoute(parsedUrl.pathname);
 
-        let targetRelPath = STATIC_ROUTE_MAP[pathname];
-        const query: Record<string, string> = {};
+        if (!resolved) {
+          res.statusCode = 404;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify({
+              error: `API route not found: ${parsedUrl.pathname}`,
+            }),
+          );
+          return;
+        }
+
+        const query: Record<string, string> = { ...resolved.params };
         parsedUrl.searchParams.forEach((v, k) => {
           query[k] = v;
         });
 
-        // Match dynamic /api/admin/documents/:id
-        if (!targetRelPath && pathname.startsWith('/api/admin/documents/')) {
-          const id = pathname.slice('/api/admin/documents/'.length);
-          if (id && !id.includes('/')) {
-            targetRelPath = 'api/admin/documents/[id].ts';
-            query.id = decodeURIComponent(id);
-          }
-        }
-
-        if (!targetRelPath) {
-          res.statusCode = 404;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ error: `API route not found: ${pathname}` }));
-          return;
-        }
-
         try {
-          const absPath = path.resolve(process.cwd(), targetRelPath);
+          const absPath = path.resolve(process.cwd(), resolved.filePath);
           const mod = await server.ssrLoadModule(absPath);
           const handler = mod.default as (
             req: ApiRequest,

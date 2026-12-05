@@ -75,8 +75,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const abortController = new AbortController();
-  req.on('close', () => {
-    abortController.abort();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
   });
 
   initSse(res);
