@@ -6,6 +6,7 @@ import ProjectsSection from '@/components/ProjectsSection';
 import ExperienceSection from '@/components/ExperienceSection';
 import ContactSection from '@/components/ContactSection';
 import Footer from '@/components/Footer';
+import PortfolioChatbot from '@/components/chat/PortfolioChatbot';
 
 const Index = () => {
   return (
@@ -18,6 +19,7 @@ const Index = () => {
       <ExperienceSection />
       <ContactSection />
       <Footer />
+      <PortfolioChatbot />
     </div>
   );
 };
