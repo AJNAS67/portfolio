@@ -11,7 +11,7 @@ Personal engineering portfolio built with **React 18**, **Vite 5**, **TypeScript
   - Combines **Dense Vector Cosine Similarity** (1536d HNSW index) with **Sparse PostgreSQL `tsvector` Full-Text Search** (GIN index) via **RRF** so both conceptual questions and exact entity/metric queries (`KINFRA`, `K-SWIFT`, `SuperTokens`, `28×`, `MCP`) retrieve accurately.
   - Supports optional **Cohere Rerank** (`COHERE_API_KEY`) and multi-turn **Conversational Query Rewriting**.
 - **Provider-Agnostic AI Adapter** (`api/_lib/providers.ts`):
-  - Supports **OpenAI** (`text-embedding-3-small` + `gpt-4o-mini`) and **Google Gemini** (`gemini-embedding-001` + `gemini-2.5-flash`), both L2-normalized to **1536 dimensions** in `pgvector`.
+  - Supports **OpenAI** (`text-embedding-3-small` + `gpt-4o-mini`) and **Google Gemini** (`gemini-embedding-001` + `gemini-3.5-flash-lite`), both L2-normalized to **1536 dimensions** in `pgvector`.
 - **Grounded SSE Streaming & Security** (`api/chat.ts`, `src/lib/rag/prompt.ts`):
   - Streams answers over Server-Sent Events with clickable source citations, strict anti-hallucination grounding, prompt-injection defense, IP rate limiting, and zero secret exposure in client bundles.
 

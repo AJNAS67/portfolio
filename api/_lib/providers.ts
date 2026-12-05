@@ -81,14 +81,28 @@ async function embedBatchOpenAI(
     .map((item) => l2Normalize(item.embedding));
 }
 
+function normalizeGeminiModelPath(model: string): string {
+  return model.startsWith('models/') ? model : `models/${model}`;
+}
+
+function buildGeminiGenerationConfig(
+  model: string,
+  temperature: number,
+  maxOutputTokens: number,
+) {
+  const isGemini3 = model.includes('gemini-3');
+  return {
+    ...(isGemini3 ? {} : { temperature }),
+    maxOutputTokens,
+  };
+}
+
 async function embedBatchGemini(
   config: ServerConfig,
   texts: string[],
   purpose: 'document' | 'query',
 ): Promise<number[][]> {
-  const modelPath = config.embeddingModel.startsWith('models/')
-    ? config.embeddingModel
-    : `models/${config.embeddingModel}`;
+  const modelPath = normalizeGeminiModelPath(config.embeddingModel);
 
   const taskType =
     purpose === 'document' ? 'RETRIEVAL_DOCUMENT' : 'RETRIEVAL_QUERY';
@@ -196,8 +210,10 @@ export async function completeText(
     return json.choices?.[0]?.message?.content?.trim() || '';
   }
 
+  const geminiChatModelPath = normalizeGeminiModelPath(config.chatModel);
+
   const res = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/${config.chatModel}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/${geminiChatModelPath}:generateContent`,
     {
       method: 'POST',
       headers: {
@@ -207,10 +223,11 @@ export async function completeText(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
+        generationConfig: buildGeminiGenerationConfig(
+          config.chatModel,
           temperature,
-          maxOutputTokens: maxTokens,
-        },
+          Math.max(maxTokens, 512),
+        ),
       }),
     },
     15_000,
@@ -222,11 +239,14 @@ export async function completeText(
   }
 
   const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    }>;
   };
   return (
     json.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || '')
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text || '')
       .join('')
       .trim() || ''
   );
@@ -321,8 +341,10 @@ export async function streamChatCompletion(
     parts: [{ text: m.content }],
   }));
 
+  const geminiChatModelPath = normalizeGeminiModelPath(config.chatModel);
+
   const res = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/${config.chatModel}:streamGenerateContent?alt=sse`,
+    `https://generativelanguage.googleapis.com/v1beta/${geminiChatModelPath}:streamGenerateContent?alt=sse`,
     {
       method: 'POST',
       signal,
@@ -333,10 +355,11 @@ export async function streamChatCompletion(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: geminiContents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 900,
-        },
+        generationConfig: buildGeminiGenerationConfig(
+          config.chatModel,
+          0.2,
+          2048,
+        ),
       }),
     },
     60_000,
@@ -350,12 +373,14 @@ export async function streamChatCompletion(
   await consumeSseStream(res.body, (payload) => {
     try {
       const parsed = JSON.parse(payload) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+        }>;
       };
       const parts = parsed.candidates?.[0]?.content?.parts;
       if (parts) {
         for (const part of parts) {
-          if (part.text) onToken(part.text);
+          if (part.text && !part.thought) onToken(part.text);
         }
       }
     } catch {

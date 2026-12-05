@@ -98,7 +98,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
   WITH parsed_query AS (
     SELECT websearch_to_tsquery('english', coalesce(nullif(btrim(query_text), ''), '')) AS tsq
@@ -175,3 +175,17 @@ AS $$
   ORDER BY f.rrf_score DESC, similarity DESC
   LIMIT match_count;
 $$;
+
+-- 4. Explicit Data API Privileges (required on Supabase projects where public tables do not auto-grant to service_role)
+GRANT USAGE ON SCHEMA public TO service_role;
+
+REVOKE ALL ON TABLE public.rag_documents FROM anon, authenticated;
+REVOKE ALL ON TABLE public.rag_chunks FROM anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.rag_documents TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.rag_chunks TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
+REVOKE ALL ON FUNCTION public.match_portfolio_chunks(text, vector, integer, text, double precision, double precision, double precision) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.match_portfolio_chunks(text, vector, integer, text, double precision, double precision, double precision) TO service_role;
+

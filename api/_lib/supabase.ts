@@ -11,8 +11,34 @@ import { getServerConfig } from './env';
 let cachedClient: SupabaseClient | null = null;
 let cachedSignature = '';
 
+function assertServiceRoleKey(key: string): void {
+  if (key.startsWith('sb_publishable_')) {
+    throw new Error(
+      'SUPABASE_SERVICE_ROLE_KEY is set to a publishable key (sb_publishable_...). Replace it with your Supabase secret/service_role key.',
+    );
+  }
+
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const payloadJson = Buffer.from(parts[1], 'base64url').toString('utf8');
+      const payload = JSON.parse(payloadJson) as { role?: string };
+      if (payload.role && payload.role !== 'service_role') {
+        throw new Error(
+          `SUPABASE_SERVICE_ROLE_KEY has JWT role "${payload.role}" instead of "service_role". Use the service_role key from Supabase Project Settings -> API.`,
+        );
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('SUPABASE_SERVICE_ROLE_KEY')) {
+        throw err;
+      }
+    }
+  }
+}
+
 export function getSupabaseAdmin(): SupabaseClient {
   const { supabaseUrl, supabaseServiceRoleKey } = getServerConfig();
+  assertServiceRoleKey(supabaseServiceRoleKey);
   const signature = `${supabaseUrl}::${supabaseServiceRoleKey.slice(-8)}`;
   if (!cachedClient || cachedSignature !== signature) {
     cachedClient = createClient(supabaseUrl, supabaseServiceRoleKey, {

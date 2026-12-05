@@ -67,13 +67,40 @@ describe('API handlers smoke tests', () => {
   });
 
   it('returns health status snapshot from GET /api/health', async () => {
-    const req = createMockReq({ method: 'GET', url: '/api/health' });
-    const res = createMockRes();
-    await healthHandler(req, res);
+    const prevProvider = process.env.AI_PROVIDER;
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    const prevOpenaiKey = process.env.OPENAI_API_KEY;
+    const prevChatModel = process.env.CHAT_MODEL;
 
-    expect(res.statusCode).toBe(200);
-    const json = JSON.parse(res.getBody()) as { ok: boolean };
-    expect(json.ok).toBe(true);
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.CHAT_MODEL;
+    process.env.AI_PROVIDER = 'gemini';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+    try {
+      const req = createMockReq({ method: 'GET', url: '/api/health' });
+      const res = createMockRes();
+      await healthHandler(req, res);
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.getBody()) as {
+        ok: boolean;
+        aiProvider: string | null;
+        chatModel: string | null;
+      };
+      expect(json.ok).toBe(true);
+      expect(json.aiProvider).toBe('gemini');
+      expect(json.chatModel).toBe('gemini-3.5-flash-lite');
+    } finally {
+      if (prevProvider === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = prevProvider;
+      if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGeminiKey;
+      if (prevOpenaiKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevOpenaiKey;
+      if (prevChatModel === undefined) delete process.env.CHAT_MODEL;
+      else process.env.CHAT_MODEL = prevChatModel;
+    }
   });
 
   it('rejects invalid payload on POST /api/chat with 400', async () => {
